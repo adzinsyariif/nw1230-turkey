@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOBBLE RUN — Thanksgiving Breakout</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage-wrap">
+  <canvas id="game-canvas" width="960" height="600" aria-label="Gobble Run game canvas"></canvas>
+  <div id="hud" hidden>
+    <div class="hud-left">
+      <span id="hud-stage" class="hud-chip">STAGE 1 · FARMYARD</span>
+      <span id="hud-lives" class="hud-chip" aria-label="lives"></span>
+    </div>
+    <div class="hud-center">
+      <span id="hud-alert" class="hud-alert" hidden>SPOTTED!</span>
+    </div>
+    <div class="hud-right">
+      <span id="hud-score" class="hud-chip">SCORE 0</span>
+      <span id="hud-distance" class="hud-chip">0 m</span>
+      <span id="hud-corn" class="hud-chip">CORN 0/6</span>
+    </div>
+    <div id="hud-stamina"><div id="hud-stamina-fill"></div></div>
+  </div>
+  <section id="title-screen" class="panel">
+    <h1 class="game-title">GOBBLE RUN</h1>
+    <p class="game-subtitle">— THANKSGIVING BREAKOUT —</p>
+    <p class="story">You are <strong>Percy the turkey</strong>. Dinner is at six, and YOU are the main course.
+      Sprint, dash and hide from Farmer Hank, dodge the falling carving knives and the glowing oven,
+      gather corn to unlock each gate, and break out of the farmyard, the barn and the kitchen!</p>
+    <div class="difficulty-row" role="group" aria-label="difficulty">
+      <button type="button" class="diff-btn" data-diff="chill">CHILL</button>
+      <button type="button" class="diff-btn selected" data-diff="spicy">SPICY</button>
+      <button type="button" class="diff-btn" data-diff="panic">THANKSGIVING PANIC</button>
+    </div>
+    <button type="button" id="start-btn" class="big-btn">▶ RUN, PERCY, RUN!</button>
+    <ul class="controls-list">
+      <li><b>WASD / Arrow keys</b> — run &nbsp;·&nbsp; <b>Mouse hold</b> — run toward cursor</li>
+      <li><b>SPACE / SHIFT</b> — dash (uses stamina) &nbsp;·&nbsp; <b>H in a haystack</b> — hide</li>
+      <li><b>P</b> — pause &nbsp;·&nbsp; <b>M</b> — mute &nbsp;·&nbsp; <b>R</b> — restart</li>
+    </ul>
+    <p id="best-score" class="best-score"></p>
+  </section>
+  <section id="end-screen" class="panel" hidden>
+    <h1 id="end-title" class="game-title">CAUGHT!</h1>
+    <p id="end-story" class="story"></p>
+    <p id="end-stats" class="end-stats"></p>
+    <button type="button" id="restart-btn" class="big-btn">↻ RUN AGAIN</button>
+    <button type="button" id="menu-btn" class="big-btn secondary">TITLE SCREEN</button>
+  </section>
+  <section id="pause-screen" class="panel" hidden>
+    <h1 class="game-title small">PAUSED</h1>
+    <p class="story">Percy is holding his breath behind the fence…</p>
+    <button type="button" id="resume-btn" class="big-btn">▶ KEEP RUNNING</button>
+  </section>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
