@@ -6,7 +6,7 @@ let pressedOnce = new Set();
 
 const TRACKED = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'Space', 'ShiftLeft', 'ShiftRight', 'KeyH', 'KeyP', 'KeyM', 'KeyR', 'Enter',
+  'Space', 'ShiftLeft', 'ShiftRight', 'KeyH', 'KeyQ', 'KeyP', 'KeyM', 'KeyR', 'Enter',
 ]);
 
 export function attachInput(canvas) {
@@ -36,7 +36,8 @@ export function moveVector() {
   if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) x += 1;
   if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) y -= 1;
   if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) y += 1;
-  if (x !== 0 && y !== 0) { const inv = 1 / Math.SQRT2; x *= inv; y *= inv; }
+  const len = Math.hypot(x, y);
+  if (len > 0) { x /= len; y /= len; }
   return { x, y };
 }
 
@@ -46,6 +47,5 @@ export function dashHeld() {
 
 export function hideHeld() { return keysDown.has('KeyH'); }
 export function mouseState() { return mouse; }
-
 export function wasPressed(code) { return pressedOnce.has(code); }
 export function endFrame() { pressedOnce = new Set(); }

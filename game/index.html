@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7,54 +7,58 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="stage-wrap">
-  <canvas id="game-canvas" width="960" height="600" aria-label="Gobble Run game canvas"></canvas>
-  <div id="hud" hidden>
-    <div class="hud-left">
-      <span id="hud-stage" class="hud-chip">STAGE 1 · FARMYARD</span>
-      <span id="hud-lives" class="hud-chip" aria-label="lives"></span>
+<main class="wrap">
+  <div class="stage-frame">
+    <canvas id="game-canvas" width="960" height="600"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <span id="hud-stage" class="pill">STAGE 1/3 · FARMYARD</span>
+        <span id="hud-lives" class="pill lives">🦃🦃🦃</span>
+      </div>
+      <div class="hud-center">
+        <span id="hud-alert" class="alert calm">SAFE… FOR NOW</span>
+        <div class="stamina"><div id="hud-stamina-fill"></div></div>
+      </div>
+      <div class="hud-right">
+        <span id="hud-score" class="pill">SCORE 0</span>
+        <span id="hud-distance" class="pill">0 m</span>
+        <span id="hud-corn" class="pill">CORN 0/6</span>
+        <span id="hud-decoy" class="pill">🪶 DECOY [Q]</span>
+      </div>
     </div>
-    <div class="hud-center">
-      <span id="hud-alert" class="hud-alert" hidden>SPOTTED!</span>
-    </div>
-    <div class="hud-right">
-      <span id="hud-score" class="hud-chip">SCORE 0</span>
-      <span id="hud-distance" class="hud-chip">0 m</span>
-      <span id="hud-corn" class="hud-chip">CORN 0/6</span>
-    </div>
-    <div id="hud-stamina"><div id="hud-stamina-fill"></div></div>
+
+    <div id="stage-banner"></div>
+
+    <section id="title-screen" class="overlay">
+      <h1 class="game-title">GOBBLE RUN</h1>
+      <p class="subtitle">— THANKSGIVING BREAKOUT —</p>
+      <p class="pitch">You are <strong>Percy the turkey</strong>. Dinner is at six, and YOU are the main course.
+        Sprint, dash and hide from Farmer Hank, dodge the falling carving knives and the glowing oven,
+        drop a feather decoy when he corners you, gather corn to unlock each gate, and break out of the
+        farmyard, the barn and the kitchen!</p>
+      <div class="difficulty-row">
+        <button data-difficulty="chill">CHILL</button>
+        <button data-difficulty="spicy" class="selected">SPICY</button>
+        <button data-difficulty="panic">THANKSGIVING PANIC</button>
+      </div>
+      <button id="start-btn" class="big-btn">▶ RUN, PERCY, RUN!</button>
+      <p class="controls">
+        <strong>WASD / Arrow keys</strong> — run · <strong>Mouse hold</strong> — run toward cursor<br>
+        <strong>SPACE / SHIFT</strong> — dash (uses stamina) · <strong>H in a haystack</strong> — hide · <strong>Q</strong> — feather decoy<br>
+        <strong>P</strong> — pause · <strong>M</strong> — mute · <strong>R</strong> — restart
+      </p>
+    </section>
+
+    <section id="end-screen" class="overlay hidden">
+      <h1 id="end-title" class="game-title">🎉 ESCAPED!</h1>
+      <p id="end-text" class="pitch"></p>
+      <p id="end-stats" class="end-stats"></p>
+      <button id="again-btn" class="big-btn">↻ RUN AGAIN</button>
+      <button id="title-btn" class="big-btn secondary">TITLE SCREEN</button>
+    </section>
   </div>
-  <section id="title-screen" class="panel">
-    <h1 class="game-title">GOBBLE RUN</h1>
-    <p class="game-subtitle">— THANKSGIVING BREAKOUT —</p>
-    <p class="story">You are <strong>Percy the turkey</strong>. Dinner is at six, and YOU are the main course.
-      Sprint, dash and hide from Farmer Hank, dodge the falling carving knives and the glowing oven,
-      gather corn to unlock each gate, and break out of the farmyard, the barn and the kitchen!</p>
-    <div class="difficulty-row" role="group" aria-label="difficulty">
-      <button type="button" class="diff-btn" data-diff="chill">CHILL</button>
-      <button type="button" class="diff-btn selected" data-diff="spicy">SPICY</button>
-      <button type="button" class="diff-btn" data-diff="panic">THANKSGIVING PANIC</button>
-    </div>
-    <button type="button" id="start-btn" class="big-btn">▶ RUN, PERCY, RUN!</button>
-    <ul class="controls-list">
-      <li><b>WASD / Arrow keys</b> — run &nbsp;·&nbsp; <b>Mouse hold</b> — run toward cursor</li>
-      <li><b>SPACE / SHIFT</b> — dash (uses stamina) &nbsp;·&nbsp; <b>H in a haystack</b> — hide</li>
-      <li><b>P</b> — pause &nbsp;·&nbsp; <b>M</b> — mute &nbsp;·&nbsp; <b>R</b> — restart</li>
-    </ul>
-    <p id="best-score" class="best-score"></p>
-  </section>
-  <section id="end-screen" class="panel" hidden>
-    <h1 id="end-title" class="game-title">CAUGHT!</h1>
-    <p id="end-story" class="story"></p>
-    <p id="end-stats" class="end-stats"></p>
-    <button type="button" id="restart-btn" class="big-btn">↻ RUN AGAIN</button>
-    <button type="button" id="menu-btn" class="big-btn secondary">TITLE SCREEN</button>
-  </section>
-  <section id="pause-screen" class="panel" hidden>
-    <h1 class="game-title small">PAUSED</h1>
-    <p class="story">Percy is holding his breath behind the fence…</p>
-    <button type="button" id="resume-btn" class="big-btn">▶ KEEP RUNNING</button>
-  </section>
+  <p class="foot">GOBBLE RUN — a turkey escape game. No turkeys were harmed; one farmer was thoroughly outwitted.</p>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>

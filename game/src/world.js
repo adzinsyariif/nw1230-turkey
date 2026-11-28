@@ -1,4 +1,4 @@
-// world.js — entities, spawning, collisions and stage flow for GOBBLE RUN.
+// world.js — entities, spawning, collisions, particles and stage flow.
 
 import { VIEW, TURKEY, FARMER, SCORE, PIXELS_PER_METER } from './config.js';
 import { makeFarmer, updateFarmer } from './farmer-ai.js';
@@ -18,18 +18,22 @@ export function makeWorld(stage, stageIndex) {
     turkey: {
       x: stage.turkeyStart.x, y: stage.turkeyStart.y, vx: 0, vy: 0,
       facing: 0, stamina: TURKEY.staminaMax, invuln: 0, hidden: false,
-      dashTimer: 0, stepPhase: 0, hurtFlash: 0,
+      dashTimer: 0, stepPhase: 0, hurtFlash: 0, burstTimer: 0, inMud: false,
     },
     farmer: makeFarmer(stage),
     corn: [],
     pies: [],
     knives: [],
+    particles: [],
+    decoy: null,
+    decoysLeft: TURKEY.decoysPerStage,
     cornCollected: 0,
     score: 0,
     distanceMeters: 0,
     knifeTimer: 2.2,
     pieTimer: 14,
     time: 0,
+    shake: 0,
     events: [],
   };
   for (let i = 0; i < stage.cornNeeded + 3; i += 1) spawnCorn(world);
@@ -67,6 +71,21 @@ function spawnKnife(world) {
   world.knives.push({ x, y, state: 'warn', timer: 0.85, fallY: -40, spin: randRange(0, 6) });
 }
 
+export function burst(world, x, y, kind, count) {
+  for (let i = 0; i < count; i += 1) {
+    const a = rand() * Math.PI * 2;
+    const sp = randRange(18, kind === 'feather' ? 70 : 120);
+    world.particles.push({
+      x, y, kind,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === 'feather' ? 26 : 0),
+      life: randRange(0.35, kind === 'confetti' ? 1.4 : 0.8),
+      maxLife: 1, size: randRange(2, kind === 'feather' ? 6 : 4),
+      spin: randRange(-6, 6), rot: rand() * Math.PI,
+      hue: Math.floor(randRange(0, 360)),
+    });
+  }
+}
+
 function circleHitsRect(cx, cy, r, rect) {
   const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
   const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
@@ -94,6 +113,10 @@ function inHaystack(world, body) {
   return world.stage.haystacks.some((h) => Math.hypot(body.x - h.x, body.y - h.y) < h.r);
 }
 
+function inMud(world, body) {
+  return (world.stage.muds || []).some((m) => Math.hypot(body.x - m.x, body.y - m.y) < m.r);
+}
+
 function inOven(world, body) {
   return world.stage.ovens.some((o) => body.x > o.x && body.x < o.x + o.w && body.y > o.y && body.y < o.y + o.h);
 }
@@ -103,12 +126,13 @@ function inGate(world, body) {
   return body.x > g.x - 6 && body.y > g.y && body.y < g.y + g.h;
 }
 
-// Advances one frame. `input` is {move:{x,y}, dash, hide, mouse:{x,y,held}}.
+// Advances one frame. `input` is {move:{x,y}, dash, hide, decoy, mouse:{x,y,held}}.
 // Returns a list of event names the shell turns into sound/HUD feedback.
 export function updateWorld(world, input, difficulty, dt) {
   const events = [];
   const t = world.turkey;
   world.time += dt;
+  if (world.shake > 0) world.shake = Math.max(0, world.shake - dt * 26);
 
   // --- Percy the turkey ---
   let mx = input.move.x;
@@ -120,26 +144,52 @@ export function updateWorld(world, input, difficulty, dt) {
     if (d > 10) { mx = dx / d; my = dy / d; }
   }
   const wantDash = input.dash && t.stamina > 4 && (mx !== 0 || my !== 0);
-  if (wantDash && t.dashTimer <= 0) { t.dashTimer = TURKEY.dashSeconds; events.push('dash'); }
+  if (wantDash && t.dashTimer <= 0) { t.dashTimer = TURKEY.dashSeconds; events.push('dash'); burst(world, t.x, t.y + 8, 'dust', 6); }
   const dashing = t.dashTimer > 0;
   if (dashing) { t.dashTimer -= dt; t.stamina = Math.max(0, t.stamina - TURKEY.staminaDrain * dt); }
   else t.stamina = Math.min(TURKEY.staminaMax, t.stamina + TURKEY.staminaRegen * dt);
+  if (t.burstTimer > 0) t.burstTimer -= dt;
 
+  t.inMud = inMud(world, t);
   t.hidden = input.hide && inHaystack(world, t);
-  const speed = t.hidden ? 0 : (dashing ? TURKEY.dashSpeed : TURKEY.runSpeed);
+  let speed = t.hidden ? 0 : (dashing ? TURKEY.dashSpeed : TURKEY.runSpeed);
+  if (t.burstTimer > 0 && !t.hidden) speed *= TURKEY.pieBurstMul;
+  if (t.inMud && !dashing) speed *= TURKEY.mudSlowMul;
   t.vx = mx * speed;
   t.vy = my * speed;
   t.x += t.vx * dt;
   t.y += t.vy * dt;
-  if (mx !== 0 || my !== 0) { t.facing = Math.atan2(my, mx); t.stepPhase += dt * (dashing ? 22 : 13); }
+  if (mx !== 0 || my !== 0) {
+    t.facing = Math.atan2(my, mx);
+    t.stepPhase += dt * (dashing ? 22 : 13);
+    if (t.inMud && rand() < 0.3) burst(world, t.x, t.y + 10, 'mud', 1);
+  }
   collideCircle(world, t, TURKEY.radius);
   if (t.invuln > 0) t.invuln -= dt;
   if (t.hurtFlash > 0) t.hurtFlash -= dt;
   world.distanceMeters += (Math.hypot(t.vx, t.vy) * dt) / PIXELS_PER_METER;
 
+  // --- Feather decoy (Q): a fake Percy that Hank cannot resist ---
+  if (input.decoy && world.decoysLeft > 0 && !world.decoy) {
+    world.decoy = { x: t.x, y: t.y, timer: 3.4, bob: 0 };
+    world.decoysLeft -= 1;
+    events.push('decoy');
+    burst(world, t.x, t.y, 'feather', 8);
+  }
+  if (world.decoy) {
+    world.decoy.timer -= dt;
+    world.decoy.bob += dt * 5;
+    if (world.decoy.timer <= 0) world.decoy = null;
+  }
+
   // --- Farmer Hank ---
-  const farmerEvent = updateFarmer(world.farmer, t, world.stage, t.hidden, difficulty.farmerSpeedMul, dt);
-  if (farmerEvent) events.push(farmerEvent);
+  const farmerInMud = inMud(world, world.farmer);
+  const farmerMul = difficulty.farmerSpeedMul * (farmerInMud ? FARMER.mudSlowMul : 1);
+  const farmerEvent = updateFarmer(world.farmer, t, world.stage, t.hidden, farmerMul, dt, world.decoy);
+  if (farmerEvent) {
+    events.push(farmerEvent);
+    if (farmerEvent === 'decoy-fooled') world.score += Math.round(SCORE.decoyFool * difficulty.scoreMul);
+  }
   collideCircle(world, world.farmer, FARMER.radius);
 
   // --- Pickups ---
@@ -150,6 +200,7 @@ export function updateWorld(world, input, difficulty, dt) {
       world.score += Math.round(SCORE.corn * difficulty.scoreMul);
       t.stamina = Math.min(TURKEY.staminaMax, t.stamina + 22);
       events.push('corn');
+      burst(world, c.x, c.y, 'sparkle', 7);
       if (world.cornCollected === world.stage.cornNeeded) events.push('gate-open');
       spawnCorn(world);
       return false;
@@ -160,7 +211,9 @@ export function updateWorld(world, input, difficulty, dt) {
     p.bob += dt * 2.4;
     if (Math.hypot(p.x - t.x, p.y - t.y) < TURKEY.radius + 14) {
       world.score += Math.round(SCORE.pie * difficulty.scoreMul);
+      t.burstTimer = TURKEY.pieBurstSeconds;
       events.push('pie');
+      burst(world, p.x, p.y, 'sparkle', 12);
       return false;
     }
     return true;
@@ -183,6 +236,7 @@ export function updateWorld(world, input, difficulty, dt) {
       if (k.fallY >= k.y) {
         k.state = 'stuck';
         k.timer = 0.7;
+        burst(world, k.x, k.y, 'dust', 4);
         if (Math.hypot(k.x - t.x, k.y - t.y) < TURKEY.radius + 12 && t.invuln <= 0) events.push('hurt-knife');
         else if (Math.hypot(k.x - t.x, k.y - t.y) < 62) { world.score += SCORE.nearMiss; events.push('near-miss'); }
       }
@@ -195,13 +249,23 @@ export function updateWorld(world, input, difficulty, dt) {
   // --- Oven heat + farmer catch ---
   if (inOven(world, t) && t.invuln <= 0) events.push('hurt-oven');
   const farmerDist = Math.hypot(world.farmer.x - t.x, world.farmer.y - t.y);
-  if (farmerDist < FARMER.catchRange && t.invuln <= 0 && !t.hidden) events.push('caught-touch');
+  if (farmerDist < FARMER.catchRange && t.invuln <= 0 && !t.hidden && !world.decoy) events.push('caught-touch');
   else if (farmerDist < FARMER.catchRange + 26 && world.farmer.mode === 'corner' && t.invuln <= 0 && !t.hidden) {
     events.push('narrow-escape');
   }
 
   // --- Gate ---
   if (world.cornCollected >= world.stage.cornNeeded && inGate(world, t)) events.push('stage-clear');
+
+  // --- Particles ---
+  world.particles = world.particles.filter((p) => {
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += (p.kind === 'feather' ? 26 : 60) * dt;
+    p.rot += p.spin * dt;
+    return p.life > 0;
+  });
 
   world.score += Math.round(SCORE.perMeter * (Math.hypot(t.vx, t.vy) * dt) / PIXELS_PER_METER);
   return events;
@@ -211,6 +275,8 @@ export function hurtTurkey(world) {
   const t = world.turkey;
   t.invuln = TURKEY.invulnSeconds;
   t.hurtFlash = 0.35;
+  world.shake = 7;
+  burst(world, t.x, t.y, 'feather', 14);
   // Hank backs off after a grab so the next escape attempt is fair.
   world.farmer.x = world.stage.farmerStart.x;
   world.farmer.y = world.stage.farmerStart.y;

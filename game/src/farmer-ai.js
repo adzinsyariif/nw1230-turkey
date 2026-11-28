@@ -1,4 +1,5 @@
-// farmer-ai.js — Farmer Hank's brain: patrol, search, chase, and corner Percy.
+// farmer-ai.js — Farmer Hank's brain: patrol, search, chase, corner, and fall
+// for a feather decoy like the Thanksgiving fool he is.
 
 import { FARMER } from './config.js';
 
@@ -18,6 +19,7 @@ export function makeFarmer(stage) {
     lastX: stage.farmerStart.x,
     lastY: stage.farmerStart.y,
     wobble: 0,
+    decoyTimer: 0,
   };
 }
 
@@ -28,8 +30,7 @@ function angleGap(a, b) {
   return Math.abs(d);
 }
 
-// Percy is visible inside Hank's sight cone, unless he is hiding in hay or
-// standing in the shadow strip behind a tall obstacle (checked by world.js).
+// Percy is visible inside Hank's sight cone, unless he is hiding in hay.
 export function canSeeTurkey(farmer, turkey, turkeyHidden) {
   if (turkeyHidden) return false;
   const dx = turkey.x - farmer.x;
@@ -53,12 +54,26 @@ function steerToward(farmer, tx, ty, speed, dt) {
   return dist < 22;
 }
 
-// Returns 'spotted' on the frame Hank first sees Percy, 'lost' when he gives
-// up the chase, else null. Movement and collision live in world.js.
-export function updateFarmer(farmer, turkey, stage, turkeyHidden, speedMul, dt) {
+// Returns 'spotted', 'lost' or 'decoy-fooled', else null. Movement and
+// collision live in world.js. `decoy` is {x, y} or null; `speedMul` already
+// folds in difficulty and mud.
+export function updateFarmer(farmer, turkey, stage, turkeyHidden, speedMul, dt, decoy) {
   farmer.wobble += dt * 6;
-  const sees = canSeeTurkey(farmer, turkey, turkeyHidden);
   let event = null;
+
+  // A fresh feather decoy outranks everything: Hank charges the fake bird.
+  if (decoy && farmer.decoyTimer <= 0) {
+    farmer.decoyTimer = 3.2;
+    event = 'decoy-fooled';
+  }
+  if (farmer.decoyTimer > 0 && decoy) {
+    farmer.decoyTimer -= dt;
+    steerToward(farmer, decoy.x, decoy.y, FARMER.chaseSpeed * speedMul, dt);
+    return event;
+  }
+  farmer.decoyTimer = 0;
+
+  const sees = canSeeTurkey(farmer, turkey, turkeyHidden);
 
   if (sees) {
     if (farmer.mode !== 'chase' && farmer.mode !== 'corner') event = 'spotted';
